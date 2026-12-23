@@ -13,7 +13,7 @@ import { DOC_LABEL, computeIssues, saveGate, parseRow, computedTotal, isBlankRow
 import { REPEAT_PRESETS, UNIT_LABEL, presetKey, ruleOf, makeRecurrence, describeRepeat, type RepeatUnit } from '../lib/recurrence';
 import { DateField, dueQuickDates } from '../ui/Calendar';
 import { dailyTotals } from '../lib/monthly';
-import { computeDueDates, describeTerm, buildInstallmentBills, splitCents } from '../lib/terms';
+import { computeDueDates, describeTerm } from '../lib/terms';
 import { findDuplicate } from '../lib/importTable';
 import { isPartial, openCents, reconcileOnEdit } from '../lib/payments';
 import { nonBusinessReason, nextBusinessDay } from '../lib/holidays';
@@ -28,6 +28,9 @@ import type { Bill, OcrReviewRecord } from '../lib/types';
 import { ACCOUNT_TYPE_LABEL } from '../lib/types';
 import { IX, IPlus, IEye, ICheck, ITrash, ICopy } from '../ui/icons';
 import { takePendingRecognition } from '../pending';
+import { QuickPicks, PickerSheet, usageRank } from '../ui/Pickers';
+import { InstallmentPlanner, DEFAULT_INST, planFromUI, type InstUI } from '../ui/InstallmentPlanner';
+import { buildPlanBills } from '../lib/installments';
 
 const blankRow = (): RowState => ({ key: uuid(), qtyText: '', desc: '', unitText: '' });
 
@@ -89,6 +92,7 @@ function stateFromBill(b: Bill): EditorState {
     ...repeatFields(b.recurrence ? ruleOf(b.recurrence) : null, b.recurrence?.until ?? null),
     dueAuto: false,
     splitInstallments: false,
+    autoPay: !!b.autoPay,
   };
 }
 
@@ -124,6 +128,10 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
   const [paidToggle, setPaidToggle] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
+  const [inst, setInst] = useState<InstUI | null>(null);
+  const [sheet, setSheet] = useState<'merchant' | 'account' | null>(null);
+  const merchantRank = useMemo(() => usageRank([...store.bills, ...store.receivables], (b) => b.merchantId, store.today, 12), [store.bills, store.receivables, store.today]);
+  const accountRank = useMemo(() => usageRank([...store.bills, ...store.receivables], (b) => b.accountId, store.today, 12), [store.bills, store.receivables, store.today]);
   const [triedSave, setTriedSave] = useState(false);
   const autoAccount = useRef(true);
   const loaded = useRef(false);
@@ -413,18 +421,45 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
   })();
   const recvMode = state.kind === 'receivable';
   const partyWord = expenseMode ? tr('缴费单位') : recvMode ? tr('客户') : tr('商家');
-  const installmentDues = (() => {
-    if (existing || rule?.kind !== 'installments' || !state.splitInstallments) return [];
-    const b = parseBRDate(state.billDateText).iso;
-    if (!b) return [];
-    const dues = computeDueDates(rule, b);
-    const userDue = parseBRDate(state.dueDateText).iso;
-    if (userDue && dues.length && userDue !== dues[0]) {
-      const shift = diffDays(dues[0], userDue);
-      return dues.map((d) => addDays(d, shift));
-    }
-    return dues;
+  // 分期：任何账单都能拆成几期；商家设了 30/60/90 分期账期时默认按它
+  const instUI: InstUI = inst ?? (rule?.kind === 'installments' ? { ...DEFAULT_INST, mode: 'custom', days: rule.days.join('/') } : DEFAULT_INST);
+  const instPlan = state.splitInstallments && !existing ? planFromUI(instUI, total, parseBRDate(state.billDateText).iso, parseBRDate(state.dueDateText).iso) : null;
+  const instRows = instPlan && !instPlan.error ? instPlan.rows : [];
+  // 常用商家 / 账号（一点就选）
+  const pick = <T,>(ids: string[], all: T[], idOf: (x: T) => string, n: number) => {
+    const byId = new Map(all.map((x) => [idOf(x), x]));
+    const out = ids.map((id) => byId.get(id)).filter((x): x is T => !!x);
+    for (const x of all) if (out.length < n && !out.includes(x)) out.push(x);
+    return out.slice(0, n);
+  };
+  const quickMerchants = pick(merchantRank, merchantItems, (x) => x.id, 6);
+  const activeAccounts = accountItems;
+  const quickAccounts = (() => {
+    const def = activeAccounts.filter((a) => a.isDefault).map((a) => a.id);
+    const list = pick([...def, ...accountRank], activeAccounts, (x) => x.id, 5);
+    const cur = activeAccounts.find((a) => a.id === state.accountId);
+    return cur && !list.includes(cur) ? [cur, ...list.slice(0, 4)] : list;
   })();
+  const createParty = async (name: string) => {
+    const nid = await actions.createMerchant(name, state.ocr?.merchantRaw, expenseMode ? { type: 'payee', defaultCategory: state.category ?? null, recurring: true } : recvMode ? { type: 'customer' } : undefined);
+    if (nid) chooseMerchant(nid, await repo.listMerchants());
+    return nid;
+  };
+  const pickAccount = (aid: string | null) => {
+    autoAccount.current = false;
+    const a = accounts.find((x) => x.id === aid);
+    set({ accountId: a?.id ?? null, accountLabel: a?.label ?? '' });
+  };
+  const createAccount = async (label: string) => {
+    const nid = await actions.createAccount(label);
+    if (nid) {
+      const list = await repo.listAccounts();
+      const a = list.find((x) => x.id === nid);
+      autoAccount.current = false;
+      set({ accountId: nid, accountLabel: a?.label ?? label });
+    }
+    return nid;
+  };
 
   const setBillDate = (v: string) => {
     const patch: Partial<EditorState> = { billDateText: v };
@@ -537,6 +572,11 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
 
   const save = async (next = false) => {
     if (saving) return;
+    if (state.splitInstallments && !existing && instPlan?.error) {
+      fb.toast(tr('分期设置：{0}', instPlan.error), { bad: true });
+      document.querySelector('.instbox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (!gate.canSave) {
       setTriedSave(true);
       const first = issues.find((i) => i.level === 'block');
@@ -606,6 +646,7 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
         paymentCode: (state.paymentCode ?? '').trim(),
         recurrence: makeRecurrence(repeatRuleOf(state), existing?.recurrence?.seriesId ?? uuid(), state.repeatUntil?.trim() ? parseBRDate(state.repeatUntil).iso : null, dISO, mode === 'new' ? null : existing),
         estimated: false,
+        autoPay: state.autoPay && !paidAt ? true : undefined,
         installment: existing?.installment ?? null,
         totalCents: 0,
         ocrReview,
@@ -615,7 +656,7 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
         schemaVersion: 1,
       });
       // 防止重复录入：同商家 + 同单号，或同商家 + 同到期日 + 同金额
-      const dup = installmentDues.length >= 2 ? null : findDuplicate(bills, bill, bill.id);
+      const dup = instRows.length >= 2 ? null : findDuplicate(bills, bill, bill.id);
       if (dup) {
         const go2 = await fb.confirm({
           title: tr('可能重复录入'),
@@ -636,7 +677,7 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
         }
       }
       const settled = reconcileOnEdit(mode === 'new' ? null : existing, bill, paidAt, uuid);
-      const toSave = installmentDues.length >= 2 ? buildInstallmentBills(settled, installmentDues, uuid) : [settled];
+      const toSave = instRows.length >= 2 ? buildPlanBills(settled, instRows, uuid, { autoPay: !!state.autoPay, now: nowISO() }) : [settled];
       const ok = await guard(async () => {
         // 识别学习：识别名称记为别名、型号修改记为自动更正
         const learned = mode === 'review' && merchant ? learnFromReview(state, merchant) : null;
@@ -982,32 +1023,25 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
           </div>
         </div>
 
-        {rule?.kind === 'installments' && !existing && (
-          <div className="instbox stack" style={{ gap: 6 }}>
+        {!existing && (
+          <div className="instbox stack" style={{ gap: 8 }}>
             <label className="check" style={{ padding: 0 }}>
               <input type="checkbox" checked={!!state.splitInstallments} onChange={(e) => set({ splitInstallments: e.target.checked })} />
               <span>
-                <b>{tr('按分期保存')}</b>{tr('（')}{describeTerm(rule)}{tr('，每期单独提醒）')}
+                <b>{tr('按分期保存')}</b>
+                {rule?.kind === 'installments' ? <>{tr('（')}{describeTerm(rule)}{tr('，每期单独提醒）')}</> : <span className="muted">{tr('（拆成几期，每期单独一笔、单独提醒）')}</span>}
               </span>
             </label>
-            {installmentDues.length >= 2 && (
-              <div className="tbl-wrap">
-                <table className="tbl num">
-                  <tbody>
-                    {installmentDues.map((d, i) => (
-                      <tr key={d + i}>
-                        <td>
-                          {tr('第 {0}/{1} 期', i + 1, installmentDues.length)}
-                        </td>
-                        <td>{formatBR(d)}</td>
-                        <td className="r" style={{ fontWeight: 800 }}>
-                          {total > 0 ? formatBRL(splitCents(total, installmentDues.length)[i]) : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {state.splitInstallments && (
+              <InstallmentPlanner
+                ui={instUI}
+                onChange={(p) => setInst({ ...instUI, ...p })}
+                totalCents={total}
+                billISO={billISO}
+                firstDueISO={dueISO}
+                recv={recvMode}
+                firstDueNode={<span className="hint">{tr('第一期到期日 = 上面的「到期日期」')}</span>}
+              />
             )}
           </div>
         )}
@@ -1091,6 +1125,15 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
                 <b>{recvMode ? tr('已收款') : tr('已付款')}</b>
               </span>
             </label>
+            {!paidToggle && (
+              <label className="check" style={{ padding: 0 }}>
+                <input type="checkbox" checked={!!state.autoPay} onChange={(e) => set({ autoPay: e.target.checked })} />
+                <span>
+                  <b>{recvMode ? tr('到期自动记为已收') : tr('自动扣款')}</b>
+                  {recvMode ? '' : <span className="muted">{tr('（débito automático、信用卡分期：到期那天自动记为已付）')}</span>}
+                </span>
+              </label>
+            )}
             {!paidToggle && existing && isPartial(existing) && (
               <span className="hint">
                 {tr('已分次付')} {formatBRL(existing.totalCents - openCents(existing))}{tr('，还差')} {formatBRL(openCents(existing))}{tr('。付款记录在账单详情里管理；勾选「已付款」会把剩余部分记为一笔付款。')}
@@ -1148,14 +1191,25 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
               value={state.merchantId}
               fallbackLabel={state.merchantId ? state.merchantName : ''}
               onChange={(mid) => chooseMerchant(mid)}
-              onCreate={async (name) => {
-                const nid = await actions.createMerchant(name, state.ocr?.merchantRaw, expenseMode ? { type: 'payee', defaultCategory: state.category ?? null, recurring: true } : recvMode ? { type: 'customer' } : undefined);
-                if (nid) chooseMerchant(nid, await repo.listMerchants());
-                return nid;
-              }}
+              onCreate={createParty}
               createLabel={tr('新增{0}并保存', partyWord)}
               placeholder={expenseMode ? tr('如 Sabesp、Enel、DAS') : recvMode ? tr('搜索或输入新客户') : tr('搜索或输入新商家')}
             />
+            {quickMerchants.length > 0 && (
+              <QuickPicks label={tr('常用{0}', partyWord)} items={quickMerchants} value={state.merchantId} onPick={(id) => chooseMerchant(id)} onMore={() => setSheet('merchant')} moreLabel={tr('全部{0}', partyWord)} />
+            )}
+            {sheet === 'merchant' && (
+              <PickerSheet
+                title={tr('选择{0}', partyWord)}
+                items={merchantItems}
+                value={state.merchantId}
+                recentIds={merchantRank}
+                onPick={(id) => chooseMerchant(id)}
+                onCreate={createParty}
+                createLabel={tr('新增{0}并保存', partyWord)}
+                onClose={() => setSheet(null)}
+              />
+            )}
             {expenseMode && !state.merchantId && (categoryOf(state.category)?.suggestions.length ?? 0) > 0 && (
               <div className="qchips">
                 <span className="xs muted">{tr('常见：')}</span>
@@ -1228,30 +1282,30 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
             )}
           </div>
           <div className="field">
-            <label htmlFor="f-account">{recvMode ? tr('收款账号') : tr('付款账号')}</label>
-            <Combobox
-              id="f-account"
-              items={accountItems}
+            <span className="label" id="f-account-label">{recvMode ? tr('收款账号') : tr('付款账号')}</span>
+            <QuickPicks
+              wrap
+              label={recvMode ? tr('收款账号') : tr('付款账号')}
+              items={quickAccounts}
               value={state.accountId}
-              fallbackLabel={state.accountId ? state.accountLabel : ''}
-              onChange={(aid) => {
-                autoAccount.current = false;
-                const a = accounts.find((x) => x.id === aid);
-                set({ accountId: a?.id ?? null, accountLabel: a?.label ?? '' });
-              }}
-              onCreate={async (label) => {
-                const nid = await actions.createAccount(label);
-                if (nid) {
-                  const list = await repo.listAccounts();
-                  const a = list.find((x) => x.id === nid);
-                  autoAccount.current = false;
-                  set({ accountId: nid, accountLabel: a?.label ?? label });
-                }
-                return nid;
-              }}
-              createLabel={tr('新增账号并保存')}
-              placeholder={tr('选择付款账号（可空）')}
+              onPick={(id) => pickAccount(id === state.accountId ? null : id)}
+              onMore={() => setSheet('account')}
+              moreLabel={activeAccounts.length > quickAccounts.length ? tr('更多 / 新增') : tr('＋ 新账号')}
             />
+            {!state.accountId && !state.accountLabel && <span className="hint">{tr('可空；点一下选中，再点一次取消')}</span>}
+            {sheet === 'account' && (
+              <PickerSheet
+                title={recvMode ? tr('选择收款账号') : tr('选择付款账号')}
+                items={activeAccounts}
+                value={state.accountId}
+                recentIds={accountRank}
+                onPick={pickAccount}
+                onCreate={createAccount}
+                createLabel={tr('新增账号并保存')}
+                onClose={() => setSheet(null)}
+                emptyHint={tr('还没有账号，在上面输入名称新增，例如「PIX 公司主账户」')}
+              />
+            )}
             {!state.accountId && state.accountLabel && <span className="hint">{tr('历史账号：')}{state.accountLabel}</span>}
             <div className="row" style={{ gap: 4 }}>
               {state.merchantId && state.accountId && merchants.find((m) => m.id === state.merchantId)?.defaultAccountId !== state.accountId && (
@@ -1433,12 +1487,12 @@ export function EditorPage({ mode, id, copyFrom, initialKind }: { mode: 'new' | 
             <button className="btn btn-ghost btn-sm" onClick={discard}>
               {tr('放弃')}
             </button>
-          ) : mode === 'new' && !state.copiedFrom && installmentDues.length < 2 ? null : (
+          ) : mode === 'new' && !state.copiedFrom && instRows.length < 2 ? null : (
             <button className="btn btn-ghost btn-sm" onClick={back}>
               {tr('取消')}
             </button>
           )}
-          {mode === 'new' && !state.copiedFrom && installmentDues.length < 2 && (
+          {mode === 'new' && !state.copiedFrom && instRows.length < 2 && (
             <button className="btn btn-soft btn-sm savenext" disabled={saving} onClick={() => save(true)} title={tr('保存后清空金额和商家，接着录入下一笔')}>
               {tr('存并记下一笔')}
             </button>

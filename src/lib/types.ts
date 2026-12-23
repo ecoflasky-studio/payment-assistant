@@ -77,6 +77,8 @@ export interface Bill {
   estimated?: boolean;
   /** 分期账单 */
   installment?: InstallmentInfo | null;
+  /** 到期自动记为已付（自动扣款、信用卡分期），付款日期记为到期日 */
+  autoPay?: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;

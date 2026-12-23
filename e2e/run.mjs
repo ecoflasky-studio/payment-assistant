@@ -403,7 +403,7 @@ try {
   await page.click('#f-merchant');
   await page.fill('#f-merchant', 'exemplo');
   await page.getByRole('option', { name: /Loja Exemplo/ }).click();
-  assert.equal(await page.inputValue('#f-account'), 'PIX Itaú 主账户');
+  assert.equal(await page.getByRole('group', { name: '付款账号' }).getByRole('button', { name: /PIX Itaú 主账户/ }).getAttribute('aria-pressed'), 'true');
   await page.fill('#f-orderNumber', '0042');
   await page.fill('#f-billDate', '31/02/2026');
   await page.getByText('账单日期：日期不存在').waitFor();
@@ -662,6 +662,41 @@ try {
   await page.getByRole('button', { name: /^已收/ }).first().click();
   await page.locator('.brow', { hasText: 'Empresa ABC' }).waitFor();
   ok('B31', '应收款：新建客户、记应收（不计入应付）、首页显示待收、左滑「已收 / 复制 / 删除」；选商家时提示还有几笔未付');
+
+  // 分期付款（每月同一天 4 期）+ 自动扣款；商家从「全部商家」列表里点选，账号点一下就选
+  await page.goto(BASE + '#/new');
+  await page.getByRole('button', { name: '全部商家' }).click();
+  const pk = page.getByRole('dialog', { name: '选择商家' });
+  await pk.getByRole('searchbox').fill('Nova');
+  await pk.getByRole('button', { name: /Nova Loja SP/ }).click();
+  assert.equal(await page.inputValue('#f-merchant'), 'Nova Loja SP');
+  await page.fill('#f-totalOnly', '1.200,00');
+  await page.fill('#f-orderNumber', 'PARC-1');
+  await page.getByText('按分期保存').click();
+  await page.locator('.instbox').getByRole('button', { name: '4 期' }).click();
+  const ptxt = await page.locator('.instbox table').innerText();
+  assert.equal((ptxt.match(/R\$ 300,00/g) || []).length, 4, ptxt);
+  await page.getByText('自动扣款', { exact: true }).click();
+  await page.screenshot({ path: 'shot-installment-360.png', fullPage: true });
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await page.getByText('已按分期保存 4 笔，共 R$ 1.200,00').waitFor();
+  await page.fill('#q', 'PARC-1');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.brow').count(), 4);
+  assert.equal(await page.locator('.brow', { hasText: '自动扣' }).count(), 4);
+  // 自动扣款：到期日已过的，打开就自动记为已付（付款日期 = 到期日）
+  await page.goto(BASE + '#/new');
+  await page.fill('#f-totalOnly', '77,00');
+  await page.click('#f-merchant');
+  await page.fill('#f-merchant', 'Nova Loja');
+  await page.getByRole('option', { name: /Nova Loja SP/ }).click();
+  await page.fill('#f-billDate', br(addDaysISO(spToday, -10)));
+  await page.fill('#f-dueDate', br(addDaysISO(spToday, -2)));
+  await page.fill('#f-orderNumber', 'AUTO-1');
+  await page.getByText('自动扣款', { exact: true }).click();
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await page.getByText(/1 笔自动扣款到期，已自动记账（共 R\$ 77,00）/).waitFor();
+  ok('B32', '分期付款：任意账单可按每月 / 每隔几天 / 30-60-90 拆期并预览每期金额；自动扣款到期自动记为已付；商家可从完整列表搜索点选、账号一点就选');
 
   // 手工录入时的重复提醒
   await page.goto(BASE + '#/new');

@@ -16,6 +16,7 @@ import { nonBusinessReason, nextBusinessDay } from '../lib/holidays';
 import { PayModal } from './PayModal';
 import { ITrash, IImage } from './icons';
 import { ReceiptViewer } from './ReceiptViewer';
+import { SplitModal } from './InstallmentPlanner';
 
 export function StatusPill({ bill, today, days }: { bill: Bill; today: string; days: number }) {
   const s = billStatus(bill, today, days);
@@ -48,6 +49,7 @@ export function BillCard({
   const { today, settings, go, accounts } = useStore();
   const { markPaid, markUnpaid, exportICS, copySummary, copyCode, removeBill, generateNext, addPayment, removePayment, copyBillCode } = useActions();
   const [payOpen, setPayOpen] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
   const [viewReceipt, setViewReceipt] = useState<string | null>(null);
   const pays = paymentsOf(bill);
   const left = openCents(bill);
@@ -117,6 +119,7 @@ export function BillCard({
             )}
             {partial && <span className="pill dueSoon">{recv ? tr('已收') : tr('已付')} {Math.round(((bill.totalCents - left) / bill.totalCents) * 100)}%</span>}
             {bill.estimated && <span className="pill dueSoon">{tr('金额待确认')}</span>}
+            {bill.autoPay && !bill.paidAt && <span className="pill brand">{recv ? tr('到期自动记收') : tr('自动扣款')}</span>}
             {bill.ocrReview && (
               <span title={tr('来自票据识别')}>
                 <IReceipt width={14} height={14} />
@@ -254,6 +257,12 @@ export function BillCard({
                 <IWallet />
                 {recv ? tr('记一笔收款') : tr('记一笔付款')}
               </button>
+              {!bill.installment && !partial && (
+                <button className="btn" onClick={() => setSplitOpen(true)}>
+                  <ICal />
+                  {recv ? tr('改成分期收') : tr('改成分期付')}
+                </button>
+              )}
             </>
           )}
           <button className="btn" onClick={() => copySummary(bill)}>
@@ -292,6 +301,7 @@ export function BillCard({
           </button>
         </div>
       )}
+      {splitOpen && <SplitModal bill={bill} onClose={() => setSplitOpen(false)} onDone={onDone} />}
       {payOpen && <PayModal bill={bill} onClose={() => setPayOpen(false)} onSave={async (cents, date, note, receipt) => { await addPayment(bill, cents, date, note, receipt); setPayOpen(false); if (cents >= left) onDone?.(); }} />}
       {viewReceipt && <ReceiptViewer id={viewReceipt} onClose={() => setViewReceipt(null)} />}
       {!selectable && !inSheet && (

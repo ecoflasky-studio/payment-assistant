@@ -2,6 +2,7 @@ import { tr, tx } from './i18n';
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { StoreProvider, useStore, type Route } from './store';
 import { FeedbackProvider } from './ui/feedback';
+import { AutoPayRunner } from './ui/AutoPay';
 import { Dashboard, PickImageButton } from './pages/Dashboard';
 import { Bills } from './pages/Bills';
 import { AccountPage, PaywallModal, ReadOnlyPage, Welcome } from './pages/Account';
@@ -258,6 +259,7 @@ function Shell() {
         ))}
       </nav>
       <PaywallModal />
+      <AutoPayRunner />
       {searchOpen && (
         <Suspense fallback={null}>
           <SearchSheet onClose={() => setSearchOpen(false)} />

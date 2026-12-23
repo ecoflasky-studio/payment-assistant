@@ -196,6 +196,7 @@ export function BillRow({ bill, onOpen, selectable, selected, onToggle, sameTitl
               </span>
             )}
             {bill.estimated && !bill.paidAt && <span className="tag warn">{tr('待确认')}</span>}
+            {bill.autoPay && !bill.paidAt && <span className="tag">{recv ? tr('自动收') : tr('自动扣')}</span>}
             {isPartial(bill) && <span className="tag warn">{recv ? tr('已收') : tr('已付')} {paidPct(bill)}%</span>}
           </span>
           <span className={`brow-sub${!sameTitle && st === 'overdue' ? ' err' : ''}`}>{subOverride ?? sub.join(' · ')}</span>

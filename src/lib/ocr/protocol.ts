@@ -264,6 +264,8 @@ export interface EditorState {
   dueAuto?: boolean;
   /** 按分期规则拆分保存 */
   splitInstallments?: boolean;
+  /** 到期自动记为已付（自动扣款 / 信用卡分期） */
+  autoPay?: boolean;
   /** 仅识别草稿 */
   ocr?: {
     provider: string;

@@ -1,17 +1,17 @@
 {
   "format": "zhangqi-zhushou-backup",
   "schemaVersion": 1,
-  "exportedAt": "2026-11-24T14:54:49.361Z",
+  "exportedAt": "2026-12-23T15:15:43.338Z",
   "bills": [
     {
-      "id": "84ff1742-86f7-43e9-881c-e6eb993d633a",
-      "merchantId": "c4c1525c-48f5-41ee-aa74-a37455b0a0a6",
+      "id": "3ef7924b-1ffa-4a97-b976-544eec85961f",
+      "merchantId": "11f6d4b1-3a06-42e3-bf69-74a4fffb826a",
       "merchantNameSnapshot": "Loja Exemplo",
       "orderNumber": "0042",
       "billDate": "2026-09-10",
       "dueDate": "2026-10-10",
       "dueBeforeBillConfirmed": false,
-      "accountId": "ad4268bd-c96d-49ad-8110-633f79e92d36",
+      "accountId": "5b4e4964-4b75-4e03-8796-1c11a600519d",
       "accountLabelSnapshot": "PIX Itaú 主账户",
       "reminderDays": 3,
       "paidAt": null,
@@ -19,7 +19,7 @@
       "tags": [],
       "items": [
         {
-          "id": "3a6149f7-b17f-437f-99d2-d633136ffd35",
+          "id": "43652e76-04b7-48fb-a931-6c1549bb2f2a",
           "quantity": 3,
           "description": "FN-A78",
           "unitPriceCents": 10,
@@ -27,7 +27,7 @@
           "recognizedSubtotalRaw": null
         },
         {
-          "id": "90b179ad-2bdd-4c43-a723-8bf696a4720b",
+          "id": "31a062fb-8393-4ee5-8dab-ccbeff646830",
           "quantity": 1,
           "description": "X-1",
           "unitPriceCents": 20,
@@ -35,7 +35,7 @@
           "recognizedSubtotalRaw": null
         },
         {
-          "id": "04252df4-08e6-49c1-8c0b-2cee59c50675",
+          "id": "29f3e7eb-7c0b-4d0e-a17d-bacd88e5bab3",
           "quantity": 7,
           "description": "CA31 3",
           "unitPriceCents": 1999,
@@ -43,7 +43,7 @@
           "recognizedSubtotalRaw": null
         },
         {
-          "id": "ab3de1a5-c280-4d1b-8199-f8b150e6ebca",
+          "id": "116a005e-a095-4954-99dc-b84b3e22f385",
           "quantity": 0.5,
           "description": "meio",
           "unitPriceCents": 333,
@@ -60,21 +60,21 @@
       "installment": null,
       "totalCents": 14210,
       "ocrReview": null,
-      "createdAt": "2026-11-24T14:54:05.952Z",
-      "updatedAt": "2026-11-24T14:54:45.214Z",
+      "createdAt": "2026-12-23T15:15:00.696Z",
+      "updatedAt": "2026-12-23T15:15:39.226Z",
       "deletedAt": null,
       "schemaVersion": 1,
       "payments": []
     },
     {
-      "id": "dfb81989-7cb9-4ecc-aef7-60534f31ad97",
-      "merchantId": "c4c1525c-48f5-41ee-aa74-a37455b0a0a6",
+      "id": "3f611936-94bb-4f75-bc01-15bd8406b5d4",
+      "merchantId": "11f6d4b1-3a06-42e3-bf69-74a4fffb826a",
       "merchantNameSnapshot": "Loja Exemplo",
       "orderNumber": "0258",
       "billDate": "2026-09-12",
       "dueDate": "2026-10-12",
       "dueBeforeBillConfirmed": false,
-      "accountId": "ad4268bd-c96d-49ad-8110-633f79e92d36",
+      "accountId": "5b4e4964-4b75-4e03-8796-1c11a600519d",
       "accountLabelSnapshot": "PIX Itaú 主账户",
       "reminderDays": 3,
       "paidAt": null,
@@ -82,7 +82,7 @@
       "tags": [],
       "items": [
         {
-          "id": "4135f517-942e-421e-9a79-0ce9ec142858",
+          "id": "b3cc4e47-8173-4bc6-b88d-cc2d5ce31b95",
           "quantity": 30,
           "description": "FN-A78",
           "unitPriceCents": 800,
@@ -90,7 +90,7 @@
           "recognizedSubtotalRaw": "240"
         },
         {
-          "id": "3f34be59-a33e-4943-9851-a4f5f4380413",
+          "id": "5388e0f2-1c17-45b5-af69-8f7bc7ef269b",
           "quantity": 5,
           "description": "FN-A76",
           "unitPriceCents": 800,
@@ -98,7 +98,7 @@
           "recognizedSubtotalRaw": "40"
         },
         {
-          "id": "d879fa49-0bcc-4534-9047-701952e522f8",
+          "id": "5a114920-2895-46d3-be2f-c7e28e100f1b",
           "quantity": 5,
           "description": "CA31-3",
           "unitPriceCents": 1500,
@@ -106,7 +106,7 @@
           "recognizedSubtotalRaw": "75"
         },
         {
-          "id": "1320edd8-8dde-4048-b252-bdaabc795d2b",
+          "id": "bfb1a513-787e-43dc-abd6-72f000d7c0b5",
           "quantity": 1,
           "description": "CA31-7",
           "unitPriceCents": 1300,
@@ -249,9 +249,9 @@
         ],
         "acknowledged": [
           "billDate:conf:12/09/26",
-          "row:4135f517-942e-421e-9a79-0ce9ec142858:price:8",
-          "row:3f34be59-a33e-4943-9851-a4f5f4380413:suggest:FN-A76",
-          "row:1320edd8-8dde-4048-b252-bdaabc795d2b:suggest:CA31-7"
+          "row:b3cc4e47-8173-4bc6-b88d-cc2d5ce31b95:price:8",
+          "row:5388e0f2-1c17-45b5-af69-8f7bc7ef269b:suggest:FN-A76",
+          "row:bfb1a513-787e-43dc-abd6-72f000d7c0b5:suggest:CA31-7"
         ],
         "edits": [
           {
@@ -260,13 +260,13 @@
             "to": "12/09/2026"
           }
         ],
-        "confirmedAt": "2026-11-24T14:54:42.750Z",
+        "confirmedAt": "2026-12-23T15:15:36.743Z",
         "confirmedBy": "本机用户",
-        "imageId": "80877cf0-5836-4fae-b2b8-0e8bebadf972",
-        "originalImageId": "cff8e028-d4af-4245-b037-7472445da226"
+        "imageId": "5304e248-8dd0-4bdf-8fa8-4730ef404e92",
+        "originalImageId": "eb2460ae-85c9-4343-8f29-206d56d3b8a2"
       },
-      "createdAt": "2026-11-24T14:54:42.750Z",
-      "updatedAt": "2026-11-24T14:54:42.750Z",
+      "createdAt": "2026-12-23T15:15:36.743Z",
+      "updatedAt": "2026-12-23T15:15:36.743Z",
       "deletedAt": null,
       "schemaVersion": 1,
       "payments": []
@@ -274,12 +274,12 @@
   ],
   "merchants": [
     {
-      "id": "c4c1525c-48f5-41ee-aa74-a37455b0a0a6",
+      "id": "11f6d4b1-3a06-42e3-bf69-74a4fffb826a",
       "name": "Loja Exemplo",
       "aliases": [
         "LOJA EX"
       ],
-      "defaultAccountId": "ad4268bd-c96d-49ad-8110-633f79e92d36",
+      "defaultAccountId": "5b4e4964-4b75-4e03-8796-1c11a600519d",
       "active": true,
       "type": "supplier",
       "term": null,
@@ -287,21 +287,21 @@
       "recurring": false,
       "repeat": null,
       "color": 0,
-      "createdAt": "2026-11-24T14:54:02.499Z",
-      "updatedAt": "2026-11-24T14:54:02.500Z"
+      "createdAt": "2026-12-23T15:14:57.395Z",
+      "updatedAt": "2026-12-23T15:14:57.395Z"
     }
   ],
   "accounts": [
     {
-      "id": "ad4268bd-c96d-49ad-8110-633f79e92d36",
+      "id": "5b4e4964-4b75-4e03-8796-1c11a600519d",
       "label": "PIX Itaú 主账户",
       "type": "pix",
       "owner": "",
       "bank": "Itaú",
       "optionalPixHint": "12.345.678/0001-90",
       "active": true,
-      "createdAt": "2026-11-24T14:54:01.984Z",
-      "updatedAt": "2026-11-24T14:54:01.984Z"
+      "createdAt": "2026-12-23T15:14:56.878Z",
+      "updatedAt": "2026-12-23T15:14:56.878Z"
     }
   ],
   "settings": {
@@ -315,6 +315,6 @@
     "recognizeEndpoint": "/api/recognize",
     "lastProvider": "server",
     "monthlyBudgetCents": null,
-    "updatedAt": "2026-11-24T14:54:42.789Z"
+    "updatedAt": "2026-12-23T15:15:36.777Z"
   }
 }
